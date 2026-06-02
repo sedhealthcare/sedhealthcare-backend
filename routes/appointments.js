@@ -1,0 +1,10 @@
+import express from "express";
+import { protect, adminOnly } from "../middleware/auth.js";
+import { createAppointment, getMyAppointments, getAllAppointments, updateAppointment, deleteAppointment } from "../controllers/appointmentController.js";
+const router = express.Router();
+router.post("/", protect, createAppointment);
+router.get("/", protect, getMyAppointments);
+router.get("/all", protect, adminOnly, getAllAppointments);
+router.put("/:id", protect, updateAppointment);
+router.delete("/:id", protect, deleteAppointment);
+export default router;

@@ -1,0 +1,14 @@
+import express from "express";
+import { protect, adminOnly } from "../middleware/auth.js";
+import { getLabTests, getAllLabTests, createLabTest, updateLabTest, deleteLabTest, bookLab, getMyLabs, getAllLabBookings, updateLabBooking } from "../controllers/labController.js";
+const router = express.Router();
+router.get("/", getLabTests);
+router.get("/all", protect, adminOnly, getAllLabTests);
+router.post("/", protect, adminOnly, createLabTest);
+router.put("/:id", protect, adminOnly, updateLabTest);
+router.delete("/:id", protect, adminOnly, deleteLabTest);
+router.post("/book", protect, bookLab);
+router.get("/my-bookings", protect, getMyLabs);
+router.get("/bookings/all", protect, adminOnly, getAllLabBookings);
+router.put("/bookings/:id", protect, updateLabBooking);
+export default router;
