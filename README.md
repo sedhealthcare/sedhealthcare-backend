@@ -3,6 +3,7 @@
 Express + MongoDB API for the SedHealthcare platform. It serves the patient app, the
 admin dashboard, and the **Pharma Quality (GxP)** module.
 
+- **Live app:** https://sedhealthcare-frontend.vercel.app (pharma login: https://sedhealthcare-frontend.vercel.app/pharma/login)
 - **Live API:** https://sedhealthcare-backend.onrender.com/api (health check: `/api/health`)
 - **Frontend repo:** `sedhealthcare-frontend`
 
