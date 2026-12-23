@@ -32,7 +32,19 @@ dotenv.config();
 const DAY = 86400000;
 const now = new Date();
 const days = (n) => new Date(now.getTime() + n * DAY);
-export const DEFAULT_PASSWORD = "Pharma@123";
+// Test-user password comes from PHARMA_SEED_PASSWORD. In production that env var
+// is REQUIRED (we refuse to seed well-known credentials); in dev/test it falls
+// back to a fixed local-only default.
+const DEV_DEFAULT_PASSWORD = "Pharma@123";
+export const resolveSeedPassword = () => {
+  const fromEnv = (process.env.PHARMA_SEED_PASSWORD || "").trim();
+  if (fromEnv) return fromEnv;
+  if (process.env.NODE_ENV === "production")
+    throw new Error("Refusing to seed pharma users in production without PHARMA_SEED_PASSWORD set");
+  return DEV_DEFAULT_PASSWORD;
+};
+// Kept for dev/test convenience (helpers log-in with this when no env override).
+export const DEFAULT_PASSWORD = DEV_DEFAULT_PASSWORD;
 
 export const seed = async () => {
   // ---- Clear ONLY pharma collections ----
@@ -55,7 +67,8 @@ export const seed = async () => {
   await Counter.findOneAndUpdate({ name: "pharma_capa" }, { value: 9100 }, { upsert: true });
 
   // ---- Users: one per role + 2nd Analyst/QA + dedicated lockout user ----
-  const hash = await bcrypt.hash(DEFAULT_PASSWORD, 10);
+  const seedPassword = resolveSeedPassword();
+  const hash = await bcrypt.hash(seedPassword, 10);
   const U = async (username, name, role) => PharmaUser.create({ username, name, role, passwordHash: hash, email: `${username}@sedhealthcare.test` });
   const analyst1 = await U("analyst1", "Aisha Analyst", "Analyst");
   const analyst2 = await U("analyst2", "Arun Analyst", "Analyst");      // 2nd Analyst
@@ -164,7 +177,11 @@ if (process.argv[1] && process.argv[1].endsWith("pharmaSeed.js")) {
       console.log("Seeding pharma data into", mongoose.connection.name, "@", mongoose.connection.host + ":" + mongoose.connection.port);
       const out = await seed();
       console.log("✅ Pharma seed complete.");
-      console.log("   Users (password '" + DEFAULT_PASSWORD + "'):", Object.values(out.users).join(", "));
+      // Never print a real secret: show the dev default only, else point at the env var.
+      const pwNote = (process.env.PHARMA_SEED_PASSWORD || "").trim()
+        ? "password from $PHARMA_SEED_PASSWORD"
+        : "password '" + DEFAULT_PASSWORD + "'";
+      console.log("   Users (" + pwNote + "):", Object.values(out.users).join(", "));
       console.log("   Batches:", out.batches.join(", "));
       await mongoose.disconnect();
       await stopLocalMongo();

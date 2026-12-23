@@ -30,6 +30,21 @@ test("SUSAR fatal gets a 7-day deadline, SAE gets 15 days", async () => {
   assert.equal(d(sae), "2026-12-16");
 });
 
+// Matrix TC-017: India SAE reporting deadline is 14 days (beside US 7/15).
+test("India SAE gets a 14-day deadline", async () => {
+  const reg = await loginAs("reg1");
+  const onset = "2026-12-01T00:00:00Z";
+  const indiaSae = (await api().post("/api/pharma/clinical/events").set(H(reg))
+    .send({ type: "SAE", market: "India", onsetAt: onset, reason: "india sae" })).body;
+  const d = (x) => new Date(x.deadlineAt).toISOString().slice(0, 10);
+  assert.equal(indiaSae.market, "India");
+  assert.equal(d(indiaSae), "2026-12-15"); // 2026-12-01 + 14 days
+  // US SAE for the same onset stays at 15 days.
+  const usSae = (await api().post("/api/pharma/clinical/events").set(H(reg))
+    .send({ type: "SAE", market: "US", onsetAt: onset, reason: "us sae" })).body;
+  assert.equal(d(usSae), "2026-12-16");
+});
+
 test("safety event exports XML", async () => {
   const reg = await loginAs("reg1");
   const ev = (await api().post("/api/pharma/clinical/events").set(H(reg)).send({ type: "SAE", onsetAt: "2026-12-01T00:00:00Z", reason: "event" })).body;

@@ -72,10 +72,35 @@ test("oversize PDF is rejected (threshold boundary via env)", async () => {
   assert.equal(res.body.code, "TOO_LARGE");
 });
 
-test("test licences route by risk: low → State, high → Central", async () => {
+// Matrix TC-020: low-risk test licence = instant prior-intimation acknowledgement;
+// high-risk (biological/cytotoxic) = 45-working-day CDSCO review.
+test("low-risk test licence is acknowledged instantly (prior intimation)", async () => {
   const reg = await loginAs("reg1");
-  const low = await api().post("/api/pharma/regulatory/docs").set(H(reg)).field("docType", "TestLicence").field("riskLevel", "low").field("reason", "low risk").attach("file", good);
-  assert.match(low.body.route, /State/);
-  const high = await api().post("/api/pharma/regulatory/docs").set(H(reg)).field("docType", "TestLicence").field("riskLevel", "high").field("reason", "high risk").attach("file", good);
-  assert.match(high.body.route, /Central/);
+  const low = await api().post("/api/pharma/regulatory/docs").set(H(reg))
+    .field("docType", "TestLicence").field("riskLevel", "low").field("reason", "low risk").attach("file", good);
+  assert.equal(low.status, 201);
+  assert.match(low.body.route, /prior-intimation acknowledged instantly/i);
+  assert.ok(low.body.acknowledgedAt, "has instant acknowledgement timestamp");
+  assert.equal(low.body.reviewWorkingDays, null);
+});
+
+test("high-risk test licence (explicit) ⇒ 45-working-day CDSCO review", async () => {
+  const reg = await loginAs("reg1");
+  const high = await api().post("/api/pharma/regulatory/docs").set(H(reg))
+    .field("docType", "TestLicence").field("riskLevel", "high").field("reason", "high risk").attach("file", good);
+  assert.equal(high.status, 201);
+  assert.match(high.body.route, /45 working-day CDSCO review/i);
+  assert.equal(high.body.reviewWorkingDays, 45);
+  assert.ok(high.body.cdscoReviewDueDate, "has a CDSCO review due date");
+});
+
+test("biological/cytotoxic test licence is classified high-risk even without riskLevel", async () => {
+  const reg = await loginAs("reg1");
+  const bio = await api().post("/api/pharma/regulatory/docs").set(H(reg))
+    .field("docType", "TestLicence").field("riskCategory", "biological").field("reason", "bio product").attach("file", good);
+  assert.equal(bio.body.reviewWorkingDays, 45);
+  assert.match(bio.body.route, /45 working-day CDSCO review/i);
+  const cyto = await api().post("/api/pharma/regulatory/docs").set(H(reg))
+    .field("docType", "TestLicence").field("riskCategory", "cytotoxic").field("reason", "cyto product").attach("file", good);
+  assert.equal(cyto.body.reviewWorkingDays, 45);
 });

@@ -64,6 +64,36 @@ test("OOT alert when value is beyond 3 SD of history", async () => {
   assert.equal(res.body.oot, true);
 });
 
+// Matrix TC-014: assay 97.94 = OOS, 97.96 = pass (half-up rounding against 98.0
+// lower spec), and 98.6 raises an OOT alert against a control chart of mean 100.1 / SD 0.3.
+test("assay OOS/pass boundary and OOT alert (mean 100.1, SD 0.3)", async () => {
+  const qa = await loginAs("qa1");
+  const analyst = await loginAs("analyst1");
+
+  // Dedicated specs so the OOT history is exactly the matrix control chart.
+  await api().post("/api/pharma/lab/specs").set(H(qa)).send({ product: "TC14 Boundary", market: "India", analyte: "Assay", lower: 98.0, upper: 102.0, reason: "tc14 boundary spec" });
+  await api().post("/api/pharma/lab/specs").set(H(qa)).send({ product: "TC14 Trend", market: "India", analyte: "Assay", lower: 98.0, upper: 102.0, reason: "tc14 trend spec" });
+
+  const enter = (product, value, batchNo) => api().post("/api/pharma/lab/results").set(H(analyst))
+    .send({ product, market: "India", analyte: "Assay", value, batchNo, reason: "tc14 assay" });
+
+  // 97.94 → 97.9 → below 98.0 → OOS; 97.96 → 98.0 → in spec → pass.
+  const oos = await enter("TC14 Boundary", 97.94, "B-TC14-A");
+  assert.equal(oos.body.result, "OOS");
+  const pass = await enter("TC14 Boundary", 97.96, "B-TC14-B");
+  assert.equal(pass.body.result, "Pass");
+
+  // Control chart: 99.8, 100.1, 100.4 ⇒ mean 100.1, sample SD 0.3. Then 98.6 is
+  // 1.5 below the mean = 5 SD ⇒ beyond ±3 SD ⇒ OOT (but still in spec).
+  for (const v of [99.8, 100.1, 100.4]) {
+    const r = await enter("TC14 Trend", v, "B-TC14-H");
+    assert.equal(r.body.result, "Pass");
+  }
+  const oot = await enter("TC14 Trend", 98.6, "B-TC14-H");
+  assert.equal(oot.body.result, "OOT");
+  assert.equal(oot.body.oot, true);
+});
+
 test("unregistered injection is flagged", async () => {
   const analyst = await loginAs("analyst1");
   const qa = await loginAs("qa1");

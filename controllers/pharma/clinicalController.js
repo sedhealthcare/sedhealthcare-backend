@@ -54,8 +54,9 @@ export const createEvent = handler(async (req, res) => {
   if (!b.type || !b.onsetAt) throw new AppError("type and onsetAt required");
   if (!["SAE", "SUSAR"].includes(b.type)) throw new AppError("type must be SAE or SUSAR");
   const onsetAt = new Date(b.onsetAt);
-  const deadlineAt = deadlineFor(onsetAt, { type: b.type, fatal: !!b.fatal });
-  const ev = await SafetyEvent.create({ site: b.site || "", subjectId: b.subjectId || "", type: b.type, fatal: !!b.fatal, description: b.description || "", onsetAt, deadlineAt });
+  const market = b.market === "India" ? "India" : "US";
+  const deadlineAt = deadlineFor(onsetAt, { type: b.type, fatal: !!b.fatal, market });
+  const ev = await SafetyEvent.create({ site: b.site || "", subjectId: b.subjectId || "", market, type: b.type, fatal: !!b.fatal, description: b.description || "", onsetAt, deadlineAt });
   await audit({ entity: "SafetyEvent", entityId: ev._id, action: "create", newValue: { type: ev.type, deadlineAt }, reason: b.reason || "Safety event logged", actor: req.user });
   const daysLeft = Math.ceil((deadlineAt - Date.now()) / 86400000);
   res.status(201).json({ ...ev.toObject(), daysLeft, overdue: daysLeft < 0 });
@@ -68,6 +69,7 @@ export const exportEventXml = handler(async (req, res) => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <safetyReport>
   <reportType>${ev.type}</reportType>
+  <market>${ev.market || "US"}</market>
   <serious>${ev.fatal ? "fatal" : "serious"}</serious>
   <site>${ev.site}</site>
   <subjectId>${ev.subjectId}</subjectId>

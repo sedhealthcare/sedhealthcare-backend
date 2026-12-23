@@ -5,6 +5,18 @@ import { inspectPdf } from "../../services/pdfService.js";
 
 const MAX_BYTES = () => Number(process.env.REG_MAX_PDF_BYTES || 100 * 1024 * 1024); // 100 MB
 
+// Add N working days (Mon–Fri) to a date, skipping weekends.
+const addWorkingDays = (from, n) => {
+  const d = new Date(from);
+  let added = 0;
+  while (added < n) {
+    d.setDate(d.getDate() + 1);
+    const day = d.getDay();
+    if (day !== 0 && day !== 6) added += 1;
+  }
+  return d;
+};
+
 export const listDocs = handler(async (req, res) => {
   res.json(await RegulatoryDoc.find().sort({ createdAt: -1 }));
 });
@@ -38,10 +50,22 @@ export const submitDoc = handler(async (req, res) => {
     reject(`${b.docType} expired on ${expiry.toISOString().slice(0,10)}`, "EXPIRED");
   }
 
-  // Test-licence routing by risk.
-  let route = "";
-  if (/test\s*licen|testlicence/i.test(b.docType)) {
-    route = b.riskLevel === "high" ? "Full review (Central / CDSCO)" : "Fast-track (State licensing authority)";
+  // Test-licence routing by risk (matrix TC-020):
+  //   low-risk  ⇒ prior-intimation acknowledged instantly.
+  //   high-risk (biological or cytotoxic) ⇒ 45 working-day CDSCO review.
+  let route = "", isHigh = false, acknowledgedAt = null, reviewWorkingDays = null, cdscoReviewDueDate = null;
+  const isTestLicence = /test\s*licen|testlicence/i.test(b.docType);
+  if (isTestLicence) {
+    const category = `${b.riskCategory || ""} ${b.nature || ""} ${b.product || ""}`;
+    isHigh = b.riskLevel === "high" || /biolog|cytotox/i.test(category);
+    if (isHigh) {
+      reviewWorkingDays = 45;
+      cdscoReviewDueDate = addWorkingDays(new Date(), 45).toISOString().slice(0, 10);
+      route = `High-risk (biological/cytotoxic) — 45 working-day CDSCO review (due ${cdscoReviewDueDate})`;
+    } else {
+      acknowledgedAt = new Date().toISOString();
+      route = "Low-risk — prior-intimation acknowledged instantly";
+    }
   }
 
   const doc = await RegulatoryDoc.create({
@@ -49,8 +73,9 @@ export const submitDoc = handler(async (req, res) => {
     md5: b.md5 || "", computedMd5: info.computedMd5, pageCount: info.pageCount,
     searchable: info.searchable, locked: info.locked, sizeBytes: info.sizeBytes,
     expiryDate: expiry, nameOnDoc: b.nameOnDoc || "", expectedName: b.expectedName || "",
-    riskLevel: b.riskLevel === "high" ? "high" : "low", route, status: "Accepted",
+    riskLevel: isTestLicence ? (isHigh ? "high" : "low") : (b.riskLevel === "high" ? "high" : "low"),
+    route, status: "Accepted",
   });
   await audit({ entity: "RegulatoryDoc", entityId: doc._id, action: "submit", newValue: { docType: doc.docType, route }, reason: b.reason || "Regulatory document accepted", actor: req.user });
-  res.status(201).json({ ...doc.toObject(), accepted: true, route });
+  res.status(201).json({ ...doc.toObject(), accepted: true, route, acknowledgedAt, reviewWorkingDays, cdscoReviewDueDate });
 });

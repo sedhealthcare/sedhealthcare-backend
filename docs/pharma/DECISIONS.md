@@ -123,3 +123,19 @@ It records the defaults chosen (the brief said: *inspect, choose sensible defaul
   self-invalidate the signatures; editing signed data (e.g. yield) does invalidate them.
 - **Pre-existing frontend lint:** `main` already fails `npm run lint` with 27 errors (new eslint 10 /
   react-hooks 7 rules on existing patient/admin code). Left unchanged; all new `pharma/*` files are clean.
+
+## Pre-deployment change-request (matrix alignment)
+- **Source docs still missing:** `India_US_Pharma_QA_Validation_Matrix_v2`, `FIX-01`, `FIX-02` are
+  not in `docs/pharma`. Our IDs were renamed `TC-` → **`PH-`** to avoid colliding with the matrix's
+  numbering; `COVERAGE.md` carries a matrix→PH mapping (only TC-010/014/017/020 supplied, so only
+  those are mapped).
+- **Matrix TC-010 (yield):** range check uses the **raw** value (no rounding) — 96.99 and 101.01
+  open an investigation; 97.0/101.0 pass. (Already raw; locked with tests.)
+- **Matrix TC-014 (assay):** half-up rounding vs 98.0 lower spec ⇒ 97.94→OOS, 97.96→pass; OOT is a
+  ±3 SD control chart — test drives a history of 99.8/100.1/100.4 (mean 100.1, SD 0.3) so 98.6 ⇒ OOT.
+- **Matrix TC-017 (SAE):** deadline now market-aware — **India SAE 14 days**, US fatal-SUSAR 7 /
+  other 15. `market` added to SafetyEvent (default US to preserve prior behaviour).
+- **Matrix TC-020 (test licence):** low-risk ⇒ instant prior-intimation acknowledgement; high-risk
+  (`riskLevel=high` **or** biological/cytotoxic category) ⇒ 45 **working-day** CDSCO review (weekends skipped).
+- **Seed passwords (item 7):** `PHARMA_SEED_PASSWORD` env var; **required in production** (seed throws
+  without it), dev/test default `Pharma@123`. Console never prints a non-default password.

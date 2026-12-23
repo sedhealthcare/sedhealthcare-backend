@@ -47,6 +47,25 @@ test("yield boundaries: 97.0 and 101.0 pass, outside opens investigation", async
   assert.ok(high.investigation, "101.1 opens investigation");
 });
 
+// Matrix TC-010: must NOT round before checking — 96.99 and 101.01 open an
+// investigation; 97.0 and 101.0 (exact edges) pass.
+test("yield is not rounded before the range check: 96.99 and 101.01 open investigation", async () => {
+  const prod = await loginAs("prod1");
+  const mk = async (y) => {
+    const id = await newBatch(prod);
+    const r = await api().post(`/api/pharma/batches/${id}/yield`).set(H(prod)).send({ yieldPercent: y, reason: "yield record" });
+    return r.body;
+  };
+  const justLow = await mk(96.99);
+  assert.equal(justLow.inRange, false, "96.99 must fail (no rounding up to 97.0)");
+  assert.ok(justLow.investigation, "96.99 opens investigation");
+  const justHigh = await mk(101.01);
+  assert.equal(justHigh.inRange, false, "101.01 must fail (no rounding down to 101.0)");
+  assert.ok(justHigh.investigation, "101.01 opens investigation");
+  assert.equal((await mk(97.0)).inRange, true, "97.0 edge passes");
+  assert.equal((await mk(101.0)).inRange, true, "101.0 edge passes");
+});
+
 test("release blocked by open Critical deviation (B-2026-003)", async () => {
   const qa = await loginAs("qa2");
   const id = await batchIdByNo(qa, "B-2026-003");

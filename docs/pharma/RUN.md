@@ -34,6 +34,10 @@ The Vite dev server proxies `/api` → `http://localhost:5001`, so one tunnel UR
 | admin1 | Admin | user management |
 | locktest | Analyst | dedicated lockout testing (don't rely on it elsewhere) |
 
+Passwords come from `PHARMA_SEED_PASSWORD`. Locally it defaults to `Pharma@123`; in
+`NODE_ENV=production` the seed **refuses to run** unless `PHARMA_SEED_PASSWORD` is set
+(e.g. `PHARMA_SEED_PASSWORD='…' NODE_ENV=production npm run seed:pharma`).
+
 ## Seeded FIX-02 batches
 - **B-2026-001** clean oral batch (cleared, granulated, yield 99.5%)
 - **B-2026-002** oral with an OOS lab result (locked)
