@@ -46,6 +46,9 @@ router.use((req, res, next) => {
 router.get("/admin/users", requireRole("Admin"), admin.listUsers);
 router.post("/admin/users", requireRole("Admin"), admin.createUser);
 router.post("/admin/users/:id/unlock", requireRole("Admin"), admin.unlockUser);
+router.post("/admin/users/:id/activate", requireRole("Admin"), admin.setActive(true));
+router.post("/admin/users/:id/deactivate", requireRole("Admin"), admin.setActive(false));
+router.post("/admin/users/:id/reset-password", requireRole("Admin"), admin.resetPassword);
 
 // ---- Audit trail (domain 2) ----
 router.get("/audit", audit.listAudit);

@@ -63,6 +63,10 @@ from the build brief (recorded in `DECISIONS.md`).
 | TC-052 | Quarantine tampered file (checksum mismatch) | Data Import | Built | Pass (`import`) |
 | TC-053 | Admin/QA manage reference standards (create/edit, audited, role-gated; Analyst ⇒ 403) | Master Data | Built | Pass (`masterdata`) |
 | TC-054 | Admin/QA/Production manage media fills; renewing an expired fill unblocks filling | Master Data | Built | Pass (`masterdata`) |
+| TC-055 | Admin deactivates a user → login blocked (403); reactivate restores login | Admin Console / Users | Built | Pass (`admin`) |
+| TC-056 | Deactivating an already-inactive user ⇒ 409; non-Admin deactivate ⇒ 403; self-deactivate ⇒ 400 | Users | Built | Pass (`admin`) |
+| TC-057 | Admin password reset: old credential fails, new works, plaintext never audited; <8 chars ⇒ 400 | Users | Built | Pass (`admin`) |
+| TC-058 | Admin Console aggregates users + master data with live counts/alert flags (Admin only) | Admin Console | Built | Pass (browser smoke) |
 
 ## Notes / honest caveats
 - **PDF searchability** is detected by a documented heuristic (`/BaseFont` present ⇒ text
