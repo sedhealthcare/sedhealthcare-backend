@@ -16,6 +16,7 @@ import * as pack from "../controllers/pharma/packagingController.js";
 import * as clin from "../controllers/pharma/clinicalController.js";
 import * as reg from "../controllers/pharma/regulatoryController.js";
 import * as imp from "../controllers/pharma/importController.js";
+import * as master from "../controllers/pharma/masterDataController.js";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 150 * 1024 * 1024 } });
 const router = express.Router();
@@ -72,6 +73,14 @@ router.post("/deviations/:id/close", requireRole("QA", "Admin"), dev.closeDeviat
 router.get("/capa", capa.listCapa);
 router.post("/capa", requireRole("Analyst", "Production", "QA", "Admin"), capa.createCapa);
 router.post("/capa/:id/close", requireRole("QA", "Admin"), capa.closeCapa);
+
+// ---- Master data (Admin/QA-managed): reference standards & media fills ----
+router.get("/lab/reference-standards", master.listRefStandards);
+router.post("/lab/reference-standards", requireRole("QA", "Admin"), master.createRefStandard);
+router.put("/lab/reference-standards/:id", requireRole("QA", "Admin"), master.updateRefStandard);
+router.get("/media-fills", master.listMediaFills);
+router.post("/media-fills", requireRole("QA", "Production", "Admin"), master.createMediaFill);
+router.put("/media-fills/:id", requireRole("QA", "Production", "Admin"), master.updateMediaFill);
 
 // ---- Lab (domain 6) ----
 router.get("/lab/specs", lab.listSpecs);

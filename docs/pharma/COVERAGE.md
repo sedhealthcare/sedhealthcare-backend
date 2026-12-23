@@ -61,6 +61,8 @@ from the build brief (recorded in `DECISIONS.md`).
 | TC-050 | Test licence routing (low→State, high→Central) | Regulatory | Built | Pass (`regulatory`) |
 | TC-051 | Accept instrument CSV/XML with valid checksum | Data Import | Built | Pass (`import`) |
 | TC-052 | Quarantine tampered file (checksum mismatch) | Data Import | Built | Pass (`import`) |
+| TC-053 | Admin/QA manage reference standards (create/edit, audited, role-gated; Analyst ⇒ 403) | Master Data | Built | Pass (`masterdata`) |
+| TC-054 | Admin/QA/Production manage media fills; renewing an expired fill unblocks filling | Master Data | Built | Pass (`masterdata`) |
 
 ## Notes / honest caveats
 - **PDF searchability** is detected by a documented heuristic (`/BaseFont` present ⇒ text
