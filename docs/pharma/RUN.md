@@ -38,10 +38,10 @@ Passwords come from `PHARMA_SEED_PASSWORD`. Locally it defaults to `Pharma@123`;
 `NODE_ENV=production` the seed **refuses to run** unless `PHARMA_SEED_PASSWORD` is set
 (e.g. `PHARMA_SEED_PASSWORD='…' NODE_ENV=production npm run seed:pharma`).
 
-## Seeded FIX-02 batches
-- **B-2026-001** clean oral batch (cleared, granulated, yield 99.5%)
-- **B-2026-002** oral with an OOS lab result (locked)
-- **B-2026-003** sterile — blocked until deviation DEV-9001 closed **and** sterility/LAL/CCIT pass **and** lot cert; media fill line LINE-B is expired (filling blocked)
-- **B-2026-004** oral — weighing balance BAL-004 calibration overdue (release blocked)
-- **B-2026-005** oral — yield 95% (open yield investigation DEV-9002)
-- **B-2026-006** oral — only an open CAPA-9001; release works once it is closed
+## Seeded FIX-02 batches (mirror `FIX02_CoA_eBMR_LIMS_TestFixtures.csv` exactly)
+- **B-2026-001** Metformin HCl 500mg Tablets · India/IP · assay 99.6, f2 58.4, yield 99.2 → **release-eligible**
+- **B-2026-002** Atorvastatin 20mg Tablets · US/USP · assay 96.4 (OOS, locked), yield 96.99 (fail), f2 49.9 (fail) → **hold**
+- **B-2026-003** Ceftriaxone 1g Sterile Injection · India & US · open Critical DEV-9001 + sterility Pending + media fill LINE-B expired → **blocked** until deviation closed **and** media fill requalified **and** sterility/LAL/CCIT pass + lot cert
+- **B-2026-004** Adalimumab 40mg/0.8mL PFS (biologic) · balance BAL-004 cal overdue (2026-12-01) + cold-chain 9.4 °C excursion + lot-release pending; MCB→WCB→DS genealogy → **quarantine/locked**
+- **B-2026-005** Losartan Potassium API · US & India · expired ref std WS-09 (2026-11-30) + NDMA 0.045 ppm + unapproved recovered solvent; CoA retest date 2028-12-21 → **hold**
+- **B-2026-006** extra batch — only an open CAPA-9001; release works once it is closed

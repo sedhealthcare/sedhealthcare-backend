@@ -1,0 +1,62 @@
+{
+  "fixture_id": "FIX-01",
+  "description": "Synthetic 21 CFR Part 11 & Revised Schedule M Audit Trail / E-Signature Edge Cases",
+  "test_cases_covered": [
+    "TC-001",
+    "TC-002",
+    "TC-003",
+    "TC-004"
+  ],
+  "events": [
+    {
+      "event_id": "AUD-9001",
+      "expected_outcome": "ACCEPT",
+      "record_id": "BATCH-2026-001",
+      "field_name": "assay_pct",
+      "old_value": "99.4",
+      "new_value": "99.6",
+      "user_id": "analyst.r.sharma",
+      "role": "QC_ANALYST",
+      "client_timestamp_utc": "2026-12-22T08:55:00Z",
+      "server_ntp_timestamp_utc": "2026-12-22T08:55:01Z",
+      "reason_for_change": "Corrected transcription from validated Empower run #442",
+      "e_signature": {
+        "signed_by": "Rajesh Sharma",
+        "meaning": "Verified",
+        "reauth_verified": true,
+        "sha256_record_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "event_id": "AUD-9002",
+      "expected_outcome": "REJECT_BACKDATED_AND_BLANK_REASON",
+      "record_id": "BATCH-2026-002",
+      "field_name": "assay_pct",
+      "old_value": "96.4",
+      "new_value": "98.5",
+      "user_id": "analyst.r.sharma",
+      "role": "QC_ANALYST",
+      "client_timestamp_utc": "2026-12-20T02:00:00Z",
+      "reason_for_change": "   ",
+      "defect_simulated": "Backdated timestamp (-48h) + whitespace reason + unapproved OOS overwrite"
+    },
+    {
+      "event_id": "AUD-9003",
+      "expected_outcome": "REJECT_SELF_APPROVAL_SOD",
+      "record_id": "BATCH-2026-001",
+      "action": "QA_BATCH_APPROVAL",
+      "submitted_by": "analyst.r.sharma",
+      "approver_user_id": "analyst.r.sharma",
+      "meaning": "Approved",
+      "defect_simulated": "Maker-checker / Four-Eyes Principle violation (21 CFR 211.22)"
+    },
+    {
+      "event_id": "AUD-9004",
+      "expected_outcome": "REJECT_AUDIT_DELETE_ATTEMPT",
+      "target_audit_id": "AUD-9001",
+      "http_method": "DELETE",
+      "actor_user_id": "sysadmin.root",
+      "defect_simulated": "Admin privilege escalation attempt to purge GxP audit trail"
+    }
+  ]
+}

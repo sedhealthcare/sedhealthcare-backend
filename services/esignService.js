@@ -1,11 +1,15 @@
 import bcrypt from "bcryptjs";
 import ESignature from "../models/pharma/ESignature.js";
 import PharmaUser from "../models/pharma/PharmaUser.js";
-import { canonicalHash } from "./hashService.js";
+import { canonicalHash, EMPTY_SHA256 } from "./hashService.js";
 
 export class ESignError extends Error {
   constructor(message, status = 400, code = "ESIGN") { super(message); this.status = status; this.code = code; }
 }
+
+// A SHA-256 of empty content (FIX-01 AUD-9001) can never bind a real record — a
+// signature over nothing is meaningless, so it is never a valid signature.
+export const isEmptyContentHash = (h) => h === EMPTY_SHA256;
 
 // Sign a record. Requires password re-entry. Enforces no self-approval.
 // `record` must expose .canonical() (business projection), ._id, and .authorId/.createdById.
@@ -31,6 +35,9 @@ export const sign = async ({ record, recordType, meaning, actor, password }) => 
   }
 
   const recordHash = canonicalHash(record.canonical());
+  if (isEmptyContentHash(recordHash)) {
+    throw new ESignError("Cannot sign empty record content", 422, "EMPTY_RECORD_HASH");
+  }
   return ESignature.create({
     recordType, recordId, meaning,
     signerId: String(actor.id), signerName: user.name, role: user.role,
@@ -44,7 +51,8 @@ export const verifySignatures = async (record, recordType) => {
   const current = canonicalHash(record.canonical());
   const sigs = await ESignature.find({ recordType, recordId });
   for (const s of sigs) {
-    const stillValid = s.recordHash === current;
+    // Matches the live record AND is not an empty-content hash.
+    const stillValid = s.recordHash === current && !isEmptyContentHash(s.recordHash);
     if (s.valid !== stillValid) { s.valid = stillValid; await s.save(); }
   }
   return ESignature.find({ recordType, recordId }).sort({ serverTime: 1 });

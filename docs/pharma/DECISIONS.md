@@ -139,3 +139,19 @@ It records the defaults chosen (the brief said: *inspect, choose sensible defaul
   (`riskLevel=high` **or** biological/cytotoxic category) ⇒ 45 **working-day** CDSCO review (weekends skipped).
 - **Seed passwords (item 7):** `PHARMA_SEED_PASSWORD` env var; **required in production** (seed throws
   without it), dev/test default `Pharma@123`. Console never prints a non-default password.
+
+## Source files received (matrix + FIX-01 + FIX-02)
+- All three files now in `docs/pharma` and read. Full 24-row matrix→PH map in `COVERAGE.md`.
+- **Seed reconciled to FIX-02 exactly** (B-2026-001..005): products Metformin HCl / Atorvastatin /
+  Ceftriaxone / Adalimumab / Losartan API, with per-batch IP/USP specs, assay results, yields, f2,
+  calibration due dates, reference-standard expiries (WS-09 expired), cold-chain, genealogy and
+  dispositions. B-2026-006 kept as the extra open-CAPA batch. Generic rule-demonstrator fixtures
+  (Paracetamol/Metformin 500mg/Solvent-Issue/Unregistered Injection + RS-PARA-*) retained for unit tests.
+- **FIX-01 AUD-9001 empty-content hash is rejected** (not a valid signature): seed `valid:false`,
+  `sign()` throws `EMPTY_RECORD_HASH`, `verifySignatures()` invalidates it. The raw fixture's
+  `ACCEPT` label is overridden by the explicit instruction.
+- **Matrix vs FIX-02:** no numeric disagreement. TC-012's generic USP 97.5–102.5 example differs from
+  B-2026-005's per-batch API spec 98.5–101.0 — **FIX-02 used** (different product class: API).
+- **Isolation confirmed:** all pharma models are `Pharma*` collections; the seed clears only pharma
+  collections + pharma-named counters, never existing data; nothing seeds on startup; production uses
+  `MONGO_URI` (Render) because `ensureLocalMongo` is a no-op unless `USE_MEMORY_DB=1` + a local URI.
