@@ -155,3 +155,17 @@ It records the defaults chosen (the brief said: *inspect, choose sensible defaul
 - **Isolation confirmed:** all pharma models are `Pharma*` collections; the seed clears only pharma
   collections + pharma-named counters, never existing data; nothing seeds on startup; production uses
   `MONGO_URI` (Render) because `ensureLocalMongo` is a no-op unless `USE_MEMORY_DB=1` + a local URI.
+
+## Guarded remote seed (opt-in, one-time)
+- The lock stays **on by default**: a non-local `MONGO_URI` is refused. A remote DB is allowed only
+  when `ALLOW_REMOTE_PHARMA_SEED=yes` is passed **on the command line** — the flag is captured before
+  `dotenv` loads, so a value placed in `.env` is explicitly rejected (never stored there).
+- Remote mode prints only the **database name** + counts (`users`, `doctors`, `appointments`, each
+  pharma collection) before and after; **never** the host/address or credentials.
+- The seed writes/deletes only `Pharma*` collections + `pharma_*` counters, and **verifies** the
+  guarded counts are unchanged afterwards — aborting if any differ (`runGuardedSeed`).
+- `PHARMA_SEED_PASSWORD` is still required in production and is now resolved **first** in `seed()`,
+  before any delete, so a missing password fails without touching data.
+- Tested locally only (`test/remoteseed.test.js` — gate decisions + a remote-mode run against the
+  in-memory DB with sentinel users/doctors/appointments proving they are untouched). I did **not**
+  connect to any live database.

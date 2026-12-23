@@ -38,6 +38,24 @@ Passwords come from `PHARMA_SEED_PASSWORD`. Locally it defaults to `Pharma@123`;
 `NODE_ENV=production` the seed **refuses to run** unless `PHARMA_SEED_PASSWORD` is set
 (e.g. `PHARMA_SEED_PASSWORD='…' NODE_ENV=production npm run seed:pharma`).
 
+## Seeding a remote (demo) database — guarded, opt-in, one-time
+By default the seed refuses any non-local `MONGO_URI`. To seed a **remote** database you must
+pass the flag **on the command line** (it is rejected if it only appears in `.env`):
+
+```
+ALLOW_REMOTE_PHARMA_SEED=yes PHARMA_SEED_PASSWORD='…' NODE_ENV=production \
+  MONGO_URI='<remote-uri>' node seed/pharmaSeed.js
+```
+
+In remote mode the seed:
+- prints only the **database name** and the record counts for `users`, `doctors`,
+  `appointments` and each pharma collection **before** writing — never the address or password;
+- writes/deletes **only** the `Pharma*` collections and the `pharma_*` counters;
+- prints the counts again **after**, and **aborts** if `users`, `doctors` or `appointments` changed.
+
+`PHARMA_SEED_PASSWORD` is still required in production, and is checked **first** — before any
+data is cleared — so a missing password fails without touching anything.
+
 ## Seeded FIX-02 batches (mirror `FIX02_CoA_eBMR_LIMS_TestFixtures.csv` exactly)
 - **B-2026-001** Metformin HCl 500mg Tablets · India/IP · assay 99.6, f2 58.4, yield 99.2 → **release-eligible**
 - **B-2026-002** Atorvastatin 20mg Tablets · US/USP · assay 96.4 (OOS, locked), yield 96.99 (fail), f2 49.9 (fail) → **hold**

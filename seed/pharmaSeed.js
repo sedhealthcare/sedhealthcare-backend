@@ -26,6 +26,15 @@ import SafetyEvent from "../models/pharma/SafetyEvent.js";
 import RegulatoryDoc from "../models/pharma/RegulatoryDoc.js";
 import ImportFile from "../models/pharma/ImportFile.js";
 import Counter from "../models/Counter.js";
+// Existing (non-pharma) models — counted as "guarded"; the seed must never change them.
+import User from "../models/User.js";
+import Doctor from "../models/Doctor.js";
+import Appointment from "../models/Appointment.js";
+
+// Capture the remote-seed flag BEFORE dotenv runs, so we can tell a command-line value
+// (allowed) from one that was placed in .env (never allowed). dotenv does not override
+// an already-set process.env value, so this preserves the command-line case.
+const ALLOW_REMOTE_AT_LOAD = process.env.ALLOW_REMOTE_PHARMA_SEED;
 
 dotenv.config();
 
@@ -46,7 +55,76 @@ export const resolveSeedPassword = () => {
 // Kept for dev/test convenience (helpers log-in with this when no env override).
 export const DEFAULT_PASSWORD = DEV_DEFAULT_PASSWORD;
 
+// ---- Collections the seed is ALLOWED to touch (all Pharma*; pharma_* counters handled
+// inside seed()). Everything else — notably users/doctors/appointments — must be untouched.
+export const PHARMA_MODELS = [
+  PharmaUser, PharmaSession, ESignature, AuditLog, Batch, Deviation, CAPA, LabSpec, LabResult,
+  ReferenceStandard, Equipment, Product, MediaFill, StabilityStudy, PackagingRun, ClinicalSite,
+  SafetyEvent, RegulatoryDoc, ImportFile,
+];
+// Guarded (must NEVER change) existing-app collections.
+export const GUARDED_MODELS = { users: User, doctors: Doctor, appointments: Appointment };
+
+// Decide whether a seed may run against this URI. Local is always allowed. A remote URI
+// is allowed ONLY when ALLOW_REMOTE_PHARMA_SEED=yes was passed on the command line (never .env).
+export const seedGateDecision = (uri, { allowRemote = false, allowRemoteFromEnvFile = false } = {}) => {
+  if (isLocalUri(uri)) return { mode: "local" };
+  if (allowRemoteFromEnvFile) {
+    throw new Error("ALLOW_REMOTE_PHARMA_SEED must be set on the command line, not in .env.");
+  }
+  if (!allowRemote) {
+    throw new Error("Refusing to seed: MONGO_URI is not local. To seed a remote database, run with ALLOW_REMOTE_PHARMA_SEED=yes on the command line (never in .env).");
+  }
+  return { mode: "remote" };
+};
+
+const fmtCounts = (o) => Object.entries(o).map(([k, v]) => `${k}=${v}`).join(", ");
+
+// Counts for the guarded collections + each pharma collection. Returns only the database
+// NAME and plain numbers — never the host, address or credentials.
+export const snapshotCounts = async () => {
+  const guarded = {};
+  for (const [k, M] of Object.entries(GUARDED_MODELS)) guarded[k] = await M.countDocuments({});
+  const pharma = {};
+  for (const M of PHARMA_MODELS) pharma[M.collection.name] = await M.countDocuments({});
+  return { db: mongoose.connection.name, guarded, pharma };
+};
+
+// Run seed() inside a safety envelope: in remote mode print db name + counts before and
+// after, and verify the guarded collections (users/doctors/appointments) did not change.
+// Throws (aborting) if any guarded collection count changed.
+export const runGuardedSeed = async ({ remote = false, log = console.log } = {}) => {
+  const before = await snapshotCounts();
+  if (remote) {
+    log("⚠️  REMOTE pharma seed (ALLOW_REMOTE_PHARMA_SEED=yes) — writing only to pharma collections.");
+    log("   Database:", before.db);
+    log("   Guarded before (must NOT change):", fmtCounts(before.guarded));
+    log("   Pharma before:", fmtCounts(before.pharma));
+  }
+
+  const out = await seed();
+
+  const after = await snapshotCounts();
+  const changed = Object.keys(before.guarded).filter((k) => before.guarded[k] !== after.guarded[k]);
+  const guardedUnchanged = changed.length === 0;
+  if (remote) {
+    log("   Pharma after:", fmtCounts(after.pharma));
+    log("   Guarded after:", fmtCounts(after.guarded));
+    log(guardedUnchanged
+      ? "✅ users, doctors and appointments are unchanged."
+      : "❌ GUARDED COLLECTIONS CHANGED: " + changed.join(", "));
+  }
+  if (!guardedUnchanged) {
+    throw new Error("Aborted: guarded collections changed during seed (" + changed.join(", ") + ").");
+  }
+  return { before, after, guardedUnchanged, out };
+};
+
 export const seed = async () => {
+  // Resolve the seed password FIRST — in production this throws without
+  // PHARMA_SEED_PASSWORD, so we fail before deleting/clearing anything.
+  const seedPassword = resolveSeedPassword();
+
   // ---- Clear ONLY pharma collections ----
   await Promise.all([
     PharmaUser.deleteMany({}), PharmaSession.deleteMany({}), ESignature.deleteMany({}),
@@ -67,7 +145,6 @@ export const seed = async () => {
   await Counter.findOneAndUpdate({ name: "pharma_capa" }, { value: 9100 }, { upsert: true });
 
   // ---- Users: one per role + 2nd Analyst/QA + dedicated lockout user ----
-  const seedPassword = resolveSeedPassword();
   const hash = await bcrypt.hash(seedPassword, 10);
   const U = async (username, name, role) => PharmaUser.create({ username, name, role, passwordHash: hash, email: `${username}@sedhealthcare.test` });
   const analyst1 = await U("analyst1", "Aisha Analyst", "Analyst");
@@ -207,13 +284,23 @@ export const seed = async () => {
 if (process.argv[1] && process.argv[1].endsWith("pharmaSeed.js")) {
   (async () => {
     try {
-      const uri = await ensureLocalMongo();
-      if (!isLocalUri(uri || process.env.MONGO_URI)) {
-        throw new Error(`Refusing to seed: MONGO_URI is not local → ${process.env.MONGO_URI}`);
+      // Command-line flag only (captured before dotenv). If it appears solely in .env we refuse.
+      const allowRemote = ALLOW_REMOTE_AT_LOAD === "yes";
+      const allowRemoteFromEnvFile = ALLOW_REMOTE_AT_LOAD === undefined && process.env.ALLOW_REMOTE_PHARMA_SEED === "yes";
+
+      const uri = await ensureLocalMongo(); // returns MONGO_URI unless USE_MEMORY_DB boots a local one
+      const effectiveUri = uri || process.env.MONGO_URI;
+      const { mode } = seedGateDecision(effectiveUri, { allowRemote, allowRemoteFromEnvFile });
+
+      await mongoose.connect(effectiveUri);
+      // Local mode may show host:port (it is local). Remote mode prints the db NAME only
+      // (via runGuardedSeed) and never the address/credentials.
+      if (mode === "local") {
+        console.log("Seeding pharma data into", mongoose.connection.name, "@", mongoose.connection.host + ":" + mongoose.connection.port);
       }
-      await mongoose.connect(uri || process.env.MONGO_URI);
-      console.log("Seeding pharma data into", mongoose.connection.name, "@", mongoose.connection.host + ":" + mongoose.connection.port);
-      const out = await seed();
+
+      const { out } = await runGuardedSeed({ remote: mode === "remote" });
+
       console.log("✅ Pharma seed complete.");
       // Never print a real secret: show the dev default only, else point at the env var.
       const pwNote = (process.env.PHARMA_SEED_PASSWORD || "").trim()
@@ -226,6 +313,8 @@ if (process.argv[1] && process.argv[1].endsWith("pharmaSeed.js")) {
       process.exit(0);
     } catch (e) {
       console.error("❌ Seed failed:", e.message);
+      try { await mongoose.disconnect(); } catch { /* ignore */ }
+      try { await stopLocalMongo(); } catch { /* ignore */ }
       process.exit(1);
     }
   })();
